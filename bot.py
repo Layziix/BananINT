@@ -182,8 +182,8 @@ class BananINT:
     def upgrade_benefit(self, u: Upgrade) -> int:
         """How much extra bananas per second this upgrade provides."""
         if u.type == "click":
-            # assuming 10 clicks per second
-            cps_equivalent = 10
+            # assuming 16 clicks per second
+            cps_equivalent = 16
 
             return u.multiplier * cps_equivalent
         else:
@@ -243,7 +243,7 @@ class BananINT:
         upgrades = self.click_upgrades if upgradeType == "click" else self.auto_upgrades
 
         # --- BALANCE CLICK VS AUTO ---
-        click_prod = self.bananasPerClick * 10  # approx clicks per sec
+        click_prod = self.bananasPerClick * 16  # approx clicks per sec
         auto_prod = self.bananasPerSecond
 
         if upgradeType == "click" and click_prod > auto_prod * 1.2:
@@ -354,4 +354,4 @@ if __name__ == '__main__':
             cpt += 1
 
         BananINT.sync()
-        time.sleep(10)
+        time.sleep(1)
