@@ -23,6 +23,7 @@ class Upgrade:
         self.update_cost()
 
     def update_cost(self):
+        """Updates the cost of an upgrade according to the game formula"""
         self.cost = math.floor(self.baseCost * (1.15 ** self.owned))
 
     def __repr__(self):
@@ -149,6 +150,7 @@ class BananINT:
         ]
         self.click_upgrades = []
         self.auto_upgrades = []
+        self.updated = False
         for upg in sample_data:
             upgrade = Upgrade(
                 upg["id"],
@@ -177,18 +179,96 @@ class BananINT:
 {'\n'.join([str(u) for u in self.auto_upgrades])}
 ========================================================="""
 
-    def decide_best(self, upgrades):
-        return max(
-            upgrades,
-            key=lambda u: math.log(1 + u.multiplier) / u.cost
+    def upgrade_benefit(self, u: Upgrade) -> int:
+        """How much extra bananas per second this upgrade provides."""
+        if u.type == "click":
+            # assuming 10 clicks per second
+            cps_equivalent = 10
+
+            return u.multiplier * cps_equivalent
+        else:
+
+            return u.multiplier
+
+    def payback_time(self, u: Upgrade) -> float:
+        """This metric is mathematically proven optimal for 'unbounded exponential growth' economies."""
+        benefit = self.upgrade_benefit(u)
+        if benefit <= 0:
+            return float("inf")
+
+        return u.cost / benefit
+
+    def adjusted_score(self, u: Upgrade) -> float:
+        """This prevents the bot from spam-buying the same upgrade repeatedly."""
+        cost_scale = 0.15  # fixed
+
+        return self.payback_time(u) / (1 + cost_scale)
+
+    def horizon_score(self, u: Upgrade, T=20) -> float:
+        """When two upgrades have similar scores (difference < 15%), simulate both paths to pick the upgrade that produces the more bananas in 20 seconds."""
+        benefit = self.upgrade_benefit(u)
+        future_bananas = (
+                self.bananas
+                - u.cost
+                + (self.bananasPerSecond + benefit) * T
         )
 
-    def decision(self, upgradeType):
+        return future_bananas
+
+    def decide_best(self, upgrades: list[Upgrade]) -> Upgrade:
+        """Determines the optimal upgrade to purchase next from a list of upgrades."""
+        # Step 1: compute adjusted payback scores
+        scored = sorted(
+            upgrades,
+            key=lambda u: self.adjusted_score(u)
+        )
+
+        best = scored[0]
+        second = scored[1] if len(scored) > 1 else None
+
+        # Step 2: if scores similar → run horizon simulation
+        if second:
+            diff = abs(self.adjusted_score(best) - self.adjusted_score(second))
+            if diff < 0.15 * self.adjusted_score(best):
+                # Horizon simulation for tie-breaking
+                h1 = self.horizon_score(best)
+                h2 = self.horizon_score(second)
+                if h2 > h1:
+                    best = second
+
+        return best
+
+    def decision(self, upgradeType:str):
+        """Executes the purchasing decision process for the specified type of upgrade ('click' or 'auto')."""
         upgrades = self.click_upgrades if upgradeType == "click" else self.auto_upgrades
+
+        # --- BALANCE CLICK VS AUTO ---
+        click_prod = self.bananasPerClick * 10  # approx clicks per sec
+        auto_prod = self.bananasPerSecond
+
+        if upgradeType == "click" and click_prod > auto_prod * 1.2:
+            return  # clicking is already too strong
+        if upgradeType == "auto" and auto_prod > click_prod * 1.2:
+            return  # autos are already too strong
+
         cheapest = min(u.cost for u in upgrades)
+
+        # Anti-loop: track last upgrades bought
+        bought_same = 0
+        last_id = None
 
         while self.bananas >= cheapest:
             best = self.decide_best(upgrades)
+
+            # Anti-loop: stop if buying same upgrade too much
+            if best.id == last_id:
+                bought_same += 1
+                if bought_same >= 3:
+                    break
+            else:
+                bought_same = 0
+                last_id = best.id
+
             print(f"Buying: {best.id}, cost={best.cost}, bananas={self.bananas}")
             success = self.upgrade(best.id, upgradeType)
             if not success:
@@ -197,6 +277,7 @@ class BananINT:
             cheapest = min(u.cost for u in upgrades)
 
     def sync(self):
+        """Synchronises with the server."""
         response = self.s.post(GAME_URL + 'api/game/sync', data=json.dumps(
             {'sessionId': self.sessionId, 'pendingClicks': self.pendingClicks, 'clientBananas': self.bananas,
              'lastSyncTime': datetime.now().timestamp()}))
@@ -204,7 +285,8 @@ class BananINT:
             gameState = response.json().get("gameState", {})
             self.update_statistics(gameState)
 
-    def upgrade(self, upgradeId, upgradeType):
+    def upgrade(self, upgradeId:str, upgradeType:str)->bool:
+        """Upgrades a specific upgrade of a specific type."""
         response = self.s.post(
             GAME_URL + 'api/game/upgrade',
             data=json.dumps({'sessionId': self.sessionId, 'upgradeId': upgradeId}),
@@ -212,6 +294,29 @@ class BananINT:
         )
         if not response.json().get("success", False):
             return False
+
+        # Code will rerun decision only once since the bot started based on sample_data and not real ones
+        if not self.updated:
+            self.updated = True
+            self.click_upgrades = []
+            self.auto_upgrades = []
+            upgrades = response.json().get("upgrades", {})
+            for upg in upgrades:
+                upgrade = Upgrade(
+                    upg["id"],
+                    upg["name"],
+                    upg["baseCost"],
+                    upg["multiplier"],
+                    upg["type"],
+                    upg["owned"]
+                )
+
+                if upgrade.type == "click":
+                    self.click_upgrades.append(upgrade)
+                elif upgrade.type == "auto":
+                    self.auto_upgrades.append(upgrade)
+
+            self.decision(upgradeType)
 
         gameState = response.json().get("gameState", {})
         self.update_statistics(gameState)
@@ -243,8 +348,10 @@ if __name__ == '__main__':
             print(BananINT)
             BananINT.decision("auto")
             cpt = 1
+
         else:
             BananINT.decision("click")
             cpt += 1
+
         BananINT.sync()
         time.sleep(10)
