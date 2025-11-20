@@ -11,6 +11,7 @@ SESSION_ID = os.getenv('SESSION_ID')
 GAME_URL = os.getenv('GAME_URL')
 CLICK_PER_SECOND = 16
 
+
 class Upgrade:
     def __init__(self, id, name, baseCost, multiplier, upgradeType, owned):
         self.id = id
@@ -49,7 +50,39 @@ class BananINT:
                 "baseCost": 10,
                 "multiplier": 1,
                 "type": "click",
-                "owned": 93
+                "owned": 124
+            },
+            {
+                "id": "click_2",
+                "name": "Stronger Arms",
+                "baseCost": 100,
+                "multiplier": 5,
+                "type": "click",
+                "owned": 113
+            },
+            {
+                "id": "click_3",
+                "name": "Banana Gloves",
+                "baseCost": 1000,
+                "multiplier": 20,
+                "type": "click",
+                "owned": 102
+            },
+            {
+                "id": "click_4",
+                "name": "Banana Laser Gloves",
+                "baseCost": 10000,
+                "multiplier": 60,
+                "type": "click",
+                "owned": 87
+            },
+            {
+                "id": "click_5",
+                "name": "Banana Peeler",
+                "baseCost": 100000,
+                "multiplier": 120,
+                "type": "click",
+                "owned": 71
             },
             {
                 "id": "auto_1",
@@ -57,7 +90,63 @@ class BananINT:
                 "baseCost": 50,
                 "multiplier": 1,
                 "type": "auto",
-                "owned": 52
+                "owned": 72
+            },
+            {
+                "id": "auto_2",
+                "name": "Banana Harvester Bot",
+                "baseCost": 500,
+                "multiplier": 10,
+                "type": "auto",
+                "owned": 55
+            },
+            {
+                "id": "auto_3",
+                "name": "Banana Plantation",
+                "baseCost": 5000,
+                "multiplier": 80,
+                "type": "auto",
+                "owned": 44
+            },
+            {
+                "id": "auto_4",
+                "name": "Banana Factory",
+                "baseCost": 50000,
+                "multiplier": 400,
+                "type": "auto",
+                "owned": 39
+            },
+            {
+                "id": "auto_5",
+                "name": "Banana Enrichment Center",
+                "baseCost": 500000,
+                "multiplier": 1600,
+                "type": "auto",
+                "owned": 32
+            },
+            {
+                "id": "auto_6",
+                "name": "Banana Shipping Fleet",
+                "baseCost": 5000000,
+                "multiplier": 4800,
+                "type": "auto",
+                "owned": 24
+            },
+            {
+                "id": "auto_7",
+                "name": "Banana Space Program",
+                "baseCost": 50000000,
+                "multiplier": 9600,
+                "type": "auto",
+                "owned": 12
+            },
+            {
+                "id": "auto_8",
+                "name": "Banana Multiverse Farm",
+                "baseCost": 500000000,
+                "multiplier": 14400,
+                "type": "auto",
+                "owned": 0
             }
         ]
         self.click_upgrades = []
@@ -146,8 +235,6 @@ class BananINT:
             upgrades,
             key=lambda u: self.adjusted_score(u)
         )
-        print(scored)
-        print([self.adjusted_score(u) for u in scored])
 
         best = scored[0]
         second = scored[1] if len(scored) > 1 else None
@@ -164,7 +251,7 @@ class BananINT:
 
         return best
 
-    def decision(self, upgradeType:str):
+    def decision(self, upgradeType: str):
         """Executes the purchasing decision process for the specified type of upgrade ('click' or 'auto')."""
         upgrades = self.click_upgrades if upgradeType == "click" else self.auto_upgrades
 
@@ -172,12 +259,12 @@ class BananINT:
         click_prod = self.bananasPerClick * CLICK_PER_SECOND  # approx clicks per sec
         auto_prod = self.bananasPerSecond
 
-        click_average_cost = sum(u.cost for u in self.click_upgrades) / len(self.click_upgrades)
-        auto_average_cost = sum(u.cost for u in self.auto_upgrades) / len(self.auto_upgrades)
+        click_average_cost = sum(self.adjusted_score(u)*int(u.owned != 0) for u in self.click_upgrades) / sum(int(u.owned != 0) for u in self.click_upgrades)
+        auto_average_cost = sum(self.adjusted_score(u)*int(u.owned != 0) for u in self.auto_upgrades) / sum(int(u.owned != 0) for u in self.auto_upgrades)
 
-        if upgradeType == "click" and click_prod / click_average_cost > auto_prod *1.2 / auto_average_cost:
+        if upgradeType == "click" and click_prod * click_average_cost > auto_prod * 1.2 * auto_average_cost:
             return  # clicking is already too strong
-        if upgradeType == "auto" and auto_prod / auto_average_cost > click_prod * 1.2 / click_average_cost:
+        if upgradeType == "auto" and auto_prod * auto_average_cost > click_prod * 1.2 * click_average_cost:
             return  # autos are already too strong
 
         cheapest = min(u.cost for u in upgrades)
@@ -192,7 +279,7 @@ class BananINT:
             # Anti-loop: stop if buying same upgrade too much
             if best.id == last_id:
                 bought_same += 1
-                if bought_same >= 3:
+                if bought_same >= 10:
                     break
             else:
                 bought_same = 0
@@ -214,7 +301,7 @@ class BananINT:
             gameState = response.json().get("gameState", {})
             self.update_statistics(gameState)
 
-    def upgrade(self, upgradeId:str, upgradeType:str)->bool:
+    def upgrade(self, upgradeId: str, upgradeType: str) -> bool:
         """Upgrades a specific upgrade of a specific type."""
         response = self.s.post(
             GAME_URL + 'api/game/upgrade',
@@ -270,7 +357,7 @@ if __name__ == '__main__':
     BananINT = BananINT(SESSION_ID)
     BananINT.sync()
     print(BananINT)
-    cpt = 1
+    cpt = 0
 
     while True:
         if cpt % 10 == 0:
