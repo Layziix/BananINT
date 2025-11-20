@@ -42,6 +42,7 @@ class BananINT:
         self.pendingClicks = 9999999999999999999999999999999999999999
         self.bananasPerClick = 0
         self.bananasPerSecond = 0
+        self.saving_mode = False
 
         sample_data = [
             {
@@ -359,15 +360,18 @@ if __name__ == '__main__':
     print(BananINT)
     cpt = 0
 
-    while True:
-        if cpt % 10 == 0:
-            print(BananINT)
-            BananINT.decision("auto")
-            cpt = 1
+    BananINT.saving_mode = False
 
-        else:
-            BananINT.decision("click")
-            cpt += 1
+    while True:
+        if not BananINT.saving_mode:
+            if cpt % 10 == 0:
+                print(BananINT)
+                BananINT.decision("auto")
+                cpt = 1
+
+            else:
+                BananINT.decision("click")
+                cpt += 1
 
         BananINT.sync()
         time.sleep(0.3)
