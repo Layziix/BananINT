@@ -91,7 +91,7 @@ class BananINT:
                 "baseCost": 50,
                 "multiplier": 1,
                 "type": "auto",
-                "owned": 72
+                "owned": 94
             },
             {
                 "id": "auto_2",
@@ -99,7 +99,7 @@ class BananINT:
                 "baseCost": 500,
                 "multiplier": 10,
                 "type": "auto",
-                "owned": 55
+                "owned": 78
             },
             {
                 "id": "auto_3",
@@ -107,7 +107,7 @@ class BananINT:
                 "baseCost": 5000,
                 "multiplier": 80,
                 "type": "auto",
-                "owned": 44
+                "owned": 66
             },
             {
                 "id": "auto_4",
@@ -115,7 +115,7 @@ class BananINT:
                 "baseCost": 50000,
                 "multiplier": 400,
                 "type": "auto",
-                "owned": 39
+                "owned": 61
             },
             {
                 "id": "auto_5",
@@ -123,7 +123,7 @@ class BananINT:
                 "baseCost": 500000,
                 "multiplier": 1600,
                 "type": "auto",
-                "owned": 32
+                "owned": 68
             },
             {
                 "id": "auto_6",
@@ -131,7 +131,7 @@ class BananINT:
                 "baseCost": 5000000,
                 "multiplier": 4800,
                 "type": "auto",
-                "owned": 24
+                "owned": 38
             },
             {
                 "id": "auto_7",
@@ -139,7 +139,7 @@ class BananINT:
                 "baseCost": 50000000,
                 "multiplier": 9600,
                 "type": "auto",
-                "owned": 12
+                "owned": 23
             },
             {
                 "id": "auto_8",
@@ -147,7 +147,7 @@ class BananINT:
                 "baseCost": 500000000,
                 "multiplier": 14400,
                 "type": "auto",
-                "owned": 0
+                "owned": 8
             }
         ]
         self.click_upgrades = []
@@ -175,6 +175,7 @@ class BananINT:
 > Bananas : {self.bananas:,}
 > PerClick : {self.bananasPerClick:,}
 > PerSecond : {self.bananasPerSecond:,}
+-> + {self.bananasPerSecond + self.bananasPerClick * CLICK_PER_SECOND:,} bananas /s 
 
 > ClickUpgrades : 
 {click_upg}
@@ -214,7 +215,7 @@ class BananINT:
         This also takes time until upgrade is available for purchase into account."""
         cost_scale = 0.15  # fixed
         # coefficient to make the score divided by 10 if I need to wait for an hour to buy an upgrade
-        alpha = 9 / 3600
+        alpha = 99 / 3600
 
         return (self.payback_time(u) * (1 + alpha * self.time_until_upgrade(u))) / (1 + cost_scale)
 
@@ -288,11 +289,17 @@ class BananINT:
                 bought_same = 0
                 last_id = best.id
 
+            print(f'Trying to buy {best.id}')
             success = self.upgrade(best.id, upgradeType)
             if not success:
                 break
 
             print(f"Bought {best.id}: cost = {best.cost} -> bananas = {self.bananas:,}")
+            t = sorted(
+            upgrades,
+            key=lambda u: self.adjusted_score(u)
+        )
+            print(f'{t[0].id} ({self.adjusted_score(t[0])}) -> {t[1].id} ({self.adjusted_score(t[1])})')
             cheapest = min(u.cost for u in upgrades)
 
     def sync(self):
@@ -344,7 +351,6 @@ class BananINT:
         ulist = self.click_upgrades if upgradeType == "click" else self.auto_upgrades
         for upg in ulist:
             if upg.id == upgradeId:
-                self.bananas -= upg.cost
                 upg.owned += 1
                 upg.update_cost()
 
