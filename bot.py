@@ -9,7 +9,7 @@ import os
 load_dotenv()
 SESSION_ID = os.getenv('SESSION_ID')
 GAME_URL = os.getenv('GAME_URL')
-CLICK_PER_SECOND = 16
+CLICK_PER_SECOND = 20
 
 
 class Upgrade:
@@ -260,8 +260,10 @@ class BananINT:
         click_prod = self.bananasPerClick * CLICK_PER_SECOND  # approx clicks per sec
         auto_prod = self.bananasPerSecond
 
-        click_average_cost = sum(self.adjusted_score(u)*int(u.owned != 0) for u in self.click_upgrades) / sum(int(u.owned != 0) for u in self.click_upgrades)
-        auto_average_cost = sum(self.adjusted_score(u)*int(u.owned != 0) for u in self.auto_upgrades) / sum(int(u.owned != 0) for u in self.auto_upgrades)
+        click_average_cost = sum(self.payback_time(u) * int(u.owned != 0) for u in self.click_upgrades) / sum(
+            int(u.owned != 0) for u in self.click_upgrades)
+        auto_average_cost = sum(self.payback_time(u) * int(u.owned != 0) for u in self.auto_upgrades) / sum(
+            int(u.owned != 0) for u in self.auto_upgrades)
 
         if upgradeType == "click" and click_prod * click_average_cost > auto_prod * 1.2 * auto_average_cost:
             return  # clicking is already too strong
@@ -354,6 +356,32 @@ class BananINT:
         self.bananasPerSecond = gameState.get("bananasPerSecond", 0)
 
 
+def format_seconds(seconds: int) -> str:
+    """
+    Format a duration in seconds using:
+    month, day, hour, minute, second.
+    """
+
+    units = [
+        ("month", 30 * 24 * 3600),
+        ("d", 24 * 3600),
+        ("h", 3600),
+        ("min", 60),
+        ("sec", 1),
+    ]
+
+    parts = []
+    s = seconds
+
+    for name, length in units:
+        if s >= length:
+            value = s // length
+            s %= length
+            parts.append(f"{value}{name}")
+
+    return " ".join(parts) if parts else "0sec"
+
+
 if __name__ == '__main__':
     BananINT = BananINT(SESSION_ID)
     BananINT.sync()
@@ -362,16 +390,18 @@ if __name__ == '__main__':
 
     BananINT.saving_mode = False
 
+    t0 = time.time()
     while True:
-        if not BananINT.saving_mode:
-            if cpt % 10 == 0:
-                print(BananINT)
-                BananINT.decision("auto")
-                cpt = 1
+        if cpt % 100 == 0:
+            print(BananINT)
+            print(f'{format_seconds(math.floor(time.time() - t0))} elapsed.')
 
+        if not BananINT.saving_mode:
+            if cpt % 2 == 0:
+                BananINT.decision("auto")
             else:
                 BananINT.decision("click")
-                cpt += 1
 
+        cpt += 1
         BananINT.sync()
         time.sleep(0.3)
