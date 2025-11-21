@@ -28,7 +28,7 @@ class Upgrade:
         self.cost = math.floor(self.baseCost * (1.15 ** self.owned))
 
     def __repr__(self):
-        return f'\t({self.type}): {self.id} [{self.multiplier}] owned={self.owned} cost={self.cost}'
+        return f'\t({self.type}): {self.id} [{self.multiplier}] owned = {self.owned} cost = {self.cost:,}'
 
 
 class BananINT:
@@ -172,9 +172,9 @@ class BananINT:
         click_upg = '\n'.join([str(u) for u in self.click_upgrades])
         auto_upg = '\n'.join([str(u) for u in self.auto_upgrades])
         return f"""===================BananINT({self.sessionId})===================
-> Bananas : {self.bananas}
-> PerClick : {self.bananasPerClick}
-> PerSecond : {self.bananasPerSecond}
+> Bananas : {self.bananas:,}
+> PerClick : {self.bananasPerClick:,}
+> PerSecond : {self.bananasPerSecond:,}
 
 > ClickUpgrades : 
 {click_upg}
@@ -288,11 +288,11 @@ class BananINT:
                 bought_same = 0
                 last_id = best.id
 
-            print(f"Buying: {best.id}, cost={best.cost}, bananas={self.bananas}")
             success = self.upgrade(best.id, upgradeType)
             if not success:
                 break
 
+            print(f"Bought {best.id}: cost = {best.cost} -> bananas = {self.bananas:,}")
             cheapest = min(u.cost for u in upgrades)
 
     def sync(self):
